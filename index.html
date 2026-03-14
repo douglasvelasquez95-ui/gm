@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GM Shop Inventory</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f0f0f; --surface: #1a1a1a; --surface2: #222;
+    --border: #2e2e2e; --text: #e8e8e8; --muted: #666;
+    --accent: #c8a96e; --green: #3ddc84; --yellow: #f5c842; --red: #ff4f4f;
+    --green-bg: rgba(61,220,132,0.08); --yellow-bg: rgba(245,200,66,0.08); --red-bg: rgba(255,79,79,0.08);
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'IBM Plex Mono', monospace; min-height: 100vh; }
+
+  header { background: var(--surface); border-bottom: 2px solid var(--accent); padding: 18px 28px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; flex-wrap: wrap; gap: 10px; }
+  header h1 { font-family: 'Bebas Neue', sans-serif; font-size: 2rem; letter-spacing: 0.12em; color: var(--accent); }
+  header span { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.15em; }
+  .legend { display: flex; gap: 16px; align-items: center; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.65rem; letter-spacing: 0.1em; color: var(--muted); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot.green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .dot.yellow { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); }
+  .dot.red { background: var(--red); box-shadow: 0 0 6px var(--red); }
+
+  .stats-bar { display: flex; gap: 20px; padding: 12px 28px; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .stat { display: flex; align-items: center; gap: 8px; font-size: 0.65rem; color: var(--muted); letter-spacing: 0.1em; }
+  .stat strong { color: var(--text); font-size: 0.85rem; }
+
+  .toolbar { padding: 16px 28px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .toolbar input[type="text"] { background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem; padding: 8px 14px; border-radius: 4px; width: 220px; outline: none; transition: border-color 0.2s; }
+  .toolbar input[type="text"]:focus { border-color: var(--accent); }
+  .filter-btn { background: var(--surface); border: 1px solid var(--border); color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem; letter-spacing: 0.1em; padding: 8px 14px; border-radius: 4px; cursor: pointer; transition: all 0.15s; }
+  .filter-btn:hover, .filter-btn.active { border-color: var(--accent); color: var(--accent); }
+  .filter-btn.red.active { border-color: var(--red); color: var(--red); }
+  .filter-btn.yellow.active { border-color: var(--yellow); color: var(--yellow); }
+  .filter-btn.green.active { border-color: var(--green); color: var(--green); }
+  .btn-group { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .add-btn { background: var(--accent); color: #0f0f0f; font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; padding: 9px 18px; border: none; border-radius: 4px; cursor: pointer; transition: opacity 0.15s; white-space: nowrap; }
+  .add-btn:hover { opacity: 0.85; }
+  .add-cat-btn { background: transparent; border: 1px solid var(--accent); color: var(--accent); font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; padding: 9px 18px; border-radius: 4px; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+  .add-cat-btn:hover { background: rgba(200,169,110,0.1); }
+
+  main { padding: 24px 28px; }
+  .category-section { margin-bottom: 32px; }
+  .category-header { font-family: 'Bebas Neue', sans-serif; font-size: 1.1rem; letter-spacing: 0.2em; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .category-count { font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem; color: var(--muted); font-weight: 400; letter-spacing: 0.05em; }
+  .cat-rename-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 0.58rem; letter-spacing: 0.08em; padding: 3px 9px; border-radius: 3px; cursor: pointer; transition: all 0.15s; margin-left: auto; }
+  .cat-rename-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .items-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .item-card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 16px; position: relative; transition: border-color 0.2s, transform 0.15s; animation: fadeIn 0.25s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .item-card:hover { transform: translateY(-2px); }
+  .item-card.status-green { border-left: 3px solid var(--green); background: var(--green-bg); }
+  .item-card.status-yellow { border-left: 3px solid var(--yellow); background: var(--yellow-bg); }
+  .item-card.status-red { border-left: 3px solid var(--red); background: var(--red-bg); }
+  .item-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .item-name { font-size: 0.8rem; font-weight: 600; color: var(--text); letter-spacing: 0.04em; flex: 1; padding-right: 8px; }
+  .status-badge { font-size: 0.58rem; letter-spacing: 0.12em; padding: 3px 8px; border-radius: 20px; font-weight: 600; white-space: nowrap; }
+  .badge-green { background: rgba(61,220,132,0.15); color: var(--green); border: 1px solid rgba(61,220,132,0.3); }
+  .badge-yellow { background: rgba(245,200,66,0.15); color: var(--yellow); border: 1px solid rgba(245,200,66,0.3); }
+  .badge-red { background: rgba(255,79,79,0.15); color: var(--red); border: 1px solid rgba(255,79,79,0.3); }
+  .qty-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .qty-label { font-size: 0.65rem; color: var(--muted); letter-spacing: 0.08em; }
+  .qty-controls { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+  .qty-btn { background: var(--surface2); border: 1px solid var(--border); color: var(--text); width: 26px; height: 26px; border-radius: 4px; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.15s; }
+  .qty-btn:hover { background: var(--border); }
+  .qty-display { font-size: 1rem; font-weight: 600; color: var(--text); min-width: 32px; text-align: center; }
+  .threshold-row { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .threshold-label { font-size: 0.6rem; color: var(--muted); letter-spacing: 0.08em; }
+  .threshold-input { background: var(--surface2); border: 1px solid var(--border); color: var(--text); font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; width: 52px; padding: 3px 6px; border-radius: 3px; text-align: center; outline: none; }
+  .threshold-input:focus { border-color: var(--accent); }
+  .item-actions { display: flex; gap: 6px; border-top: 1px solid var(--border); padding-top: 10px; }
+  .action-btn { flex: 1; background: var(--surface2); border: 1px solid var(--border); color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 0.6rem; letter-spacing: 0.08em; padding: 5px; border-radius: 3px; cursor: pointer; transition: all 0.15s; }
+  .action-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .action-btn.delete:hover { border-color: var(--red); color: var(--red); }
+  .empty-category { font-size: 0.65rem; color: var(--muted); letter-spacing: 0.1em; padding: 12px 0; }
+
+  /* Modals */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 200; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--accent); border-radius: 8px; padding: 28px; width: 420px; max-width: 95vw; max-height: 90vh; overflow-y: auto; }
+  .modal h2 { font-family: 'Bebas Neue', sans-serif; font-size: 1.4rem; letter-spacing: 0.15em; color: var(--accent); margin-bottom: 20px; }
+  .form-group { margin-bottom: 14px; }
+  .form-group label { display: block; font-size: 0.65rem; color: var(--muted); letter-spacing: 0.1em; margin-bottom: 5px; }
+  .form-group input, .form-group select { width: 100%; background: var(--surface2); border: 1px solid var(--border); color: var(--text); font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem; padding: 9px 12px; border-radius: 4px; outline: none; }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+  .form-group select option { background: var(--surface2); }
+  .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+  .btn-primary { flex: 1; background: var(--accent); color: #0f0f0f; font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; padding: 10px; border: none; border-radius: 4px; cursor: pointer; }
+  .btn-secondary { flex: 1; background: transparent; border: 1px solid var(--border); color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; letter-spacing: 0.1em; padding: 10px; border-radius: 4px; cursor: pointer; }
+  .btn-secondary:hover { border-color: var(--muted); }
+
+  /* Category modal */
+  .existing-cats { margin-bottom: 16px; max-height: 200px; overflow-y: auto; }
+  .existing-cat-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border: 1px solid var(--border); border-radius: 4px; margin-bottom: 6px; font-size: 0.72rem; letter-spacing: 0.06em; }
+  .existing-cat-row:hover { background: var(--surface2); }
+  .cat-row-actions { display: flex; gap: 6px; }
+  .cat-row-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 0.55rem; padding: 3px 7px; border-radius: 3px; cursor: pointer; letter-spacing: 0.08em; }
+  .cat-row-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .cat-row-btn.del:hover { border-color: var(--red); color: var(--red); }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+  .sub-label { font-size: 0.65rem; color: var(--accent); letter-spacing: 0.12em; margin-bottom: 10px; }
+  .empty-state { text-align: center; padding: 40px; color: var(--muted); font-size: 0.7rem; letter-spacing: 0.1em; }
+  .rename-input { background: var(--surface2); border: 1px solid var(--accent); color: var(--text); font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; padding: 3px 8px; border-radius: 3px; outline: none; width: 140px; }
+  .pulse-red { animation: pulseRed 1.5s infinite; }
+  @keyframes pulseRed { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,79,79,0.4); } 50% { box-shadow: 0 0 0 4px rgba(255,79,79,0); } }
+
+  @media (max-width: 600px) {
+    header { padding: 14px 16px; }
+    .toolbar { padding: 12px 16px; }
+    main { padding: 16px; }
+    .stats-bar { padding: 10px 16px; }
+    .toolbar input[type="text"] { width: 100%; }
+    .btn-group { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>GM SHOP INVENTORY</h1>
+    <span>MAINTENANCE &amp; SUPPLY TRACKER</span>
+  </div>
+  <div class="legend">
+    <div class="legend-item"><div class="dot green"></div>STOCKED</div>
+    <div class="legend-item"><div class="dot yellow"></div>MEDIUM</div>
+    <div class="legend-item"><div class="dot red"></div>LOW</div>
+  </div>
+</header>
+
+<div class="stats-bar" id="statsBar"></div>
+
+<div class="toolbar">
+  <input type="text" id="searchInput" placeholder="Search items..." oninput="render()">
+  <button class="filter-btn active" onclick="setFilter('all', this)">ALL</button>
+  <button class="filter-btn red" onclick="setFilter('red', this)">LOW STOCK</button>
+  <button class="filter-btn yellow" onclick="setFilter('yellow', this)">MEDIUM</button>
+  <button class="filter-btn green" onclick="setFilter('green', this)">STOCKED</button>
+  <div class="btn-group">
+    <button class="add-cat-btn" onclick="openCatModal()">⊕ MANAGE CATEGORIES</button>
+    <button class="add-btn" onclick="openItemModal()">+ ADD ITEM</button>
+  </div>
+</div>
+
+<main id="mainContent"></main>
+
+<!-- Item Modal -->
+<div class="modal-overlay" id="itemModalOverlay">
+  <div class="modal">
+    <h2 id="itemModalTitle">ADD ITEM</h2>
+    <div class="form-group">
+      <label>ITEM NAME</label>
+      <input type="text" id="formName" placeholder="e.g. 12x12 Ceramic Tile">
+    </div>
+    <div class="form-group">
+      <label>CATEGORY</label>
+      <select id="formCategory"></select>
+    </div>
+    <div class="form-group">
+      <label>CURRENT QUANTITY</label>
+      <input type="number" id="formQty" placeholder="0" min="0">
+    </div>
+    <div class="form-group">
+      <label>LOW STOCK THRESHOLD (RED below this)</label>
+      <input type="number" id="formRed" placeholder="5" min="0">
+    </div>
+    <div class="form-group">
+      <label>MEDIUM THRESHOLD (YELLOW below this)</label>
+      <input type="number" id="formYellow" placeholder="15" min="0">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeItemModal()">CANCEL</button>
+      <button class="btn-primary" onclick="saveItem()">SAVE ITEM</button>
+    </div>
+  </div>
+</div>
+
+<!-- Category Modal -->
+<div class="modal-overlay" id="catModalOverlay">
+  <div class="modal">
+    <h2>MANAGE CATEGORIES</h2>
+    <div class="sub-label">EXISTING CATEGORIES</div>
+    <div class="existing-cats" id="existingCatsList"></div>
+    <hr class="divider">
+    <div class="sub-label">ADD NEW CATEGORY</div>
+    <div class="form-group">
+      <label>CATEGORY NAME</label>
+      <input type="text" id="newCatName" placeholder="e.g. Adhesives" onkeydown="if(event.key==='Enter')addCategory()">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeCatModal()">DONE</button>
+      <button class="btn-primary" onclick="addCategory()">+ ADD CATEGORY</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'gm_shop_inventory_v3';
+  let editingId = null;
+  let activeFilter = 'all';
+
+  const DEFAULT_CATEGORIES = ['Tiles','Thinsets','Grouts','Caulks','Lights','Hairdryers','Towel Hangers','Hand Bars','Shower Strips','Vanity Mirrors'];
+  const DEFAULT_ITEMS = [
+    { id: 1,  name: '12x12 Ceramic Tile',        category: 'Tiles',          qty: 120, redThreshold: 20, yellowThreshold: 60 },
+    { id: 2,  name: '24x24 Porcelain Tile',       category: 'Tiles',          qty: 8,   redThreshold: 15, yellowThreshold: 40 },
+    { id: 3,  name: 'White Thinset 50lb',         category: 'Thinsets',       qty: 14,  redThreshold: 5,  yellowThreshold: 15 },
+    { id: 4,  name: 'Gray Thinset 50lb',          category: 'Thinsets',       qty: 3,   redThreshold: 5,  yellowThreshold: 12 },
+    { id: 5,  name: 'Unsanded Grout - White',     category: 'Grouts',         qty: 22,  redThreshold: 6,  yellowThreshold: 18 },
+    { id: 6,  name: 'Sanded Grout - Gray',        category: 'Grouts',         qty: 7,   redThreshold: 6,  yellowThreshold: 18 },
+    { id: 7,  name: 'White Silicone Caulk',       category: 'Caulks',         qty: 30,  redThreshold: 8,  yellowThreshold: 20 },
+    { id: 8,  name: 'Clear Acrylic Caulk',        category: 'Caulks',         qty: 4,   redThreshold: 8,  yellowThreshold: 20 },
+    { id: 9,  name: 'Vanity LED Bar Light',       category: 'Lights',         qty: 9,   redThreshold: 3,  yellowThreshold: 8  },
+    { id: 10, name: 'Ceiling Recessed Light',     category: 'Lights',         qty: 25,  redThreshold: 5,  yellowThreshold: 12 },
+    { id: 11, name: 'Wall-Mount Hairdryer',       category: 'Hairdryers',     qty: 6,   redThreshold: 2,  yellowThreshold: 6  },
+    { id: 12, name: 'Towel Bar 24"',              category: 'Towel Hangers',  qty: 11,  redThreshold: 3,  yellowThreshold: 8  },
+    { id: 13, name: 'Towel Ring Chrome',          category: 'Towel Hangers',  qty: 2,   redThreshold: 3,  yellowThreshold: 8  },
+    { id: 14, name: 'ADA Grab Bar 36"',           category: 'Hand Bars',      qty: 5,   redThreshold: 2,  yellowThreshold: 6  },
+    { id: 15, name: 'Shower Threshold Strip',     category: 'Shower Strips',  qty: 17,  redThreshold: 4,  yellowThreshold: 10 },
+    { id: 16, name: 'Frameless Vanity Mirror 36"',category: 'Vanity Mirrors', qty: 4,   redThreshold: 2,  yellowThreshold: 5  },
+  ];
+
+  function loadData() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    return { categories: [...DEFAULT_CATEGORIES], items: JSON.parse(JSON.stringify(DEFAULT_ITEMS)) };
+  }
+
+  function saveData() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ categories, items })); } catch {}
+  }
+
+  let { categories, items } = loadData();
+
+  function getStatus(item) {
+    if (item.qty <= item.redThreshold) return 'red';
+    if (item.qty <= item.yellowThreshold) return 'yellow';
+    return 'green';
+  }
+
+  function setFilter(f, btn) {
+    activeFilter = f;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    render();
+  }
+
+  function updateQty(id, delta) {
+    const item = items.find(i => i.id === id);
+    if (item) { item.qty = Math.max(0, item.qty + delta); saveData(); render(); }
+  }
+
+  function updateThreshold(id, field, val) {
+    const item = items.find(i => i.id === id);
+    if (item) { item[field] = Math.max(0, parseInt(val) || 0); saveData(); render(); }
+  }
+
+  function deleteItem(id) {
+    if (confirm('Remove this item from inventory?')) {
+      items = items.filter(i => i.id !== id);
+      saveData(); render();
+    }
+  }
+
+  function openItemModal(id = null) {
+    editingId = id;
+    const sel = document.getElementById('formCategory');
+    sel.innerHTML = categories.map(c => `<option value="${c}">${c}</option>`).join('');
+    if (id) {
+      const item = items.find(i => i.id === id);
+      document.getElementById('itemModalTitle').textContent = 'EDIT ITEM';
+      document.getElementById('formName').value = item.name;
+      sel.value = item.category;
+      document.getElementById('formQty').value = item.qty;
+      document.getElementById('formRed').value = item.redThreshold;
+      document.getElementById('formYellow').value = item.yellowThreshold;
+    } else {
+      document.getElementById('itemModalTitle').textContent = 'ADD ITEM';
+      document.getElementById('formName').value = '';
+      document.getElementById('formQty').value = '';
+      document.getElementById('formRed').value = '5';
+      document.getElementById('formYellow').value = '15';
+    }
+    document.getElementById('itemModalOverlay').classList.add('open');
+  }
+
+  function closeItemModal() {
+    document.getElementById('itemModalOverlay').classList.remove('open');
+    editingId = null;
+  }
+
+  function saveItem() {
+    const name = document.getElementById('formName').value.trim();
+    const category = document.getElementById('formCategory').value;
+    const qty = parseInt(document.getElementById('formQty').value) || 0;
+    const redThreshold = parseInt(document.getElementById('formRed').value) || 5;
+    const yellowThreshold = parseInt(document.getElementById('formYellow').value) || 15;
+    if (!name) { alert('Please enter an item name.'); return; }
+    if (editingId) {
+      const item = items.find(i => i.id === editingId);
+      Object.assign(item, { name, category, qty, redThreshold, yellowThreshold });
+    } else {
+      items.push({ id: Date.now(), name, category, qty, redThreshold, yellowThreshold });
+    }
+    saveData(); closeItemModal(); render();
+  }
+
+  function openCatModal() {
+    renderCatList();
+    document.getElementById('newCatName').value = '';
+    document.getElementById('catModalOverlay').classList.add('open');
+  }
+
+  function closeCatModal() {
+    document.getElementById('catModalOverlay').classList.remove('open');
+    render();
+  }
+
+  function renderCatList() {
+    const container = document.getElementById('existingCatsList');
+    if (!categories.length) {
+      container.innerHTML = '<div style="font-size:0.65rem;color:var(--muted);padding:8px 0;">No categories yet.</div>';
+      return;
+    }
+    container.innerHTML = categories.map((cat, idx) => {
+      const count = items.filter(i => i.category === cat).length;
+      return `<div class="existing-cat-row" id="catrow-${idx}">
+        <span id="catlabel-${idx}" style="flex:1">${cat}</span>
+        <span style="font-size:0.6rem;color:var(--muted);margin-right:10px">${count} item${count !== 1 ? 's' : ''}</span>
+        <div class="cat-row-actions">
+          <button class="cat-row-btn" onclick="startRename(${idx})">RENAME</button>
+          <button class="cat-row-btn del" onclick="deleteCategory(${idx})">DELETE</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function startRename(idx) {
+    const label = document.getElementById(`catlabel-${idx}`);
+    const oldName = categories[idx];
+    label.innerHTML = `<input class="rename-input" id="renameinput-${idx}" value="${oldName}" onkeydown="if(event.key==='Enter')confirmRename(${idx})" />
+      <button class="cat-row-btn" style="margin-left:6px" onclick="confirmRename(${idx})">✓ SAVE</button>`;
+    document.getElementById(`renameinput-${idx}`).focus();
+  }
+
+  function confirmRename(idx) {
+    const input = document.getElementById(`renameinput-${idx}`);
+    if (!input) return;
+    const newName = input.value.trim();
+    if (!newName) { alert('Category name cannot be empty.'); return; }
+    if (categories.includes(newName) && newName !== categories[idx]) { alert('That category name already exists.'); return; }
+    const oldName = categories[idx];
+    items.forEach(item => { if (item.category === oldName) item.category = newName; });
+    categories[idx] = newName;
+    saveData(); renderCatList();
+  }
+
+  function deleteCategory(idx) {
+    const cat = categories[idx];
+    const count = items.filter(i => i.category === cat).length;
+    const msg = count > 0
+      ? `Delete "${cat}"? This will also delete the ${count} item(s) under it.`
+      : `Delete category "${cat}"?`;
+    if (!confirm(msg)) return;
+    items = items.filter(i => i.category !== cat);
+    categories.splice(idx, 1);
+    saveData(); renderCatList();
+  }
+
+  function addCategory() {
+    const name = document.getElementById('newCatName').value.trim();
+    if (!name) { alert('Please enter a category name.'); return; }
+    if (categories.map(c => c.toLowerCase()).includes(name.toLowerCase())) { alert('That category already exists.'); return; }
+    categories.push(name);
+    saveData();
+    document.getElementById('newCatName').value = '';
+    renderCatList();
+  }
+
+  function render() {
+    const search = document.getElementById('searchInput').value.toLowerCase();
+    const total = items.length;
+    const reds = items.filter(i => getStatus(i) === 'red').length;
+    const yellows = items.filter(i => getStatus(i) === 'yellow').length;
+    const greens = items.filter(i => getStatus(i) === 'green').length;
+    document.getElementById('statsBar').innerHTML = `
+      <div class="stat"><strong>${total}</strong> TOTAL ITEMS</div>
+      <div class="stat"><div class="dot green" style="width:8px;height:8px;border-radius:50%"></div><strong>${greens}</strong> STOCKED</div>
+      <div class="stat"><div class="dot yellow" style="width:8px;height:8px;border-radius:50%"></div><strong>${yellows}</strong> MEDIUM</div>
+      <div class="stat"><div class="dot red" style="width:8px;height:8px;border-radius:50%"></div><strong>${reds}</strong> LOW STOCK</div>
+    `;
+
+    const filtered = items.filter(item => {
+      const matchSearch = !search || item.name.toLowerCase().includes(search) || item.category.toLowerCase().includes(search);
+      const matchFilter = activeFilter === 'all' || getStatus(item) === activeFilter;
+      return matchSearch && matchFilter;
+    });
+
+    let html = '';
+    categories.forEach(cat => {
+      const catItems = filtered.filter(i => i.category === cat);
+      if (activeFilter !== 'all' && !catItems.length) return;
+      html += `<div class="category-section">
+        <div class="category-header">
+          ${cat}
+          <span class="category-count">${catItems.length} item${catItems.length !== 1 ? 's' : ''}</span>
+          <button class="cat-rename-btn" onclick="openCatModal()">✎ EDIT CATEGORIES</button>
+        </div>
+        <div class="items-grid">`;
+      if (!catItems.length) {
+        html += `<div class="empty-category">No items yet — <span style="color:var(--accent);cursor:pointer" onclick="openItemModal()">add one</span></div>`;
+      } else {
+        catItems.forEach(item => {
+          const status = getStatus(item);
+          const labels = { red: 'LOW', yellow: 'MEDIUM', green: 'STOCKED' };
+          html += `
+            <div class="item-card status-${status}${status === 'red' ? ' pulse-red' : ''}">
+              <div class="item-top">
+                <div class="item-name">${item.name}</div>
+                <span class="status-badge badge-${status}">${labels[status]}</span>
+              </div>
+              <div class="qty-row">
+                <span class="qty-label">QTY ON HAND</span>
+                <div class="qty-controls">
+                  <button class="qty-btn" onclick="updateQty(${item.id}, -1)">−</button>
+                  <span class="qty-display">${item.qty}</span>
+                  <button class="qty-btn" onclick="updateQty(${item.id}, 1)">+</button>
+                </div>
+              </div>
+              <div class="threshold-row">
+                <span class="threshold-label">🔴 RED &lt;</span>
+                <input class="threshold-input" type="number" value="${item.redThreshold}" min="0" onchange="updateThreshold(${item.id}, 'redThreshold', this.value)">
+                <span class="threshold-label" style="margin-left:8px">🟡 YELLOW &lt;</span>
+                <input class="threshold-input" type="number" value="${item.yellowThreshold}" min="0" onchange="updateThreshold(${item.id}, 'yellowThreshold', this.value)">
+              </div>
+              <div class="item-actions">
+                <button class="action-btn" onclick="openItemModal(${item.id})">✏ EDIT</button>
+                <button class="action-btn delete" onclick="deleteItem(${item.id})">✕ REMOVE</button>
+              </div>
+            </div>`;
+        });
+      }
+      html += `</div></div>`;
+    });
+
+    if (!html) html = `<div class="empty-state">NO ITEMS MATCH YOUR FILTER</div>`;
+    document.getElementById('mainContent').innerHTML = html;
+  }
+
+  document.getElementById('itemModalOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) closeItemModal(); });
+  document.getElementById('catModalOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) closeCatModal(); });
+
+  render();
+</script>
+</body>
+</html>
